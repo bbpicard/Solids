@@ -1,0 +1,90 @@
+<?php
+
+// Bir hesaplayıcının sağlaması gereken temel işlevsellik
+interface Calculatable {
+    public function sum(): float;
+}
+
+// Alan Hesaplayıcı Temel Sınıfı
+class AreaCalculator implements Calculatable {
+    protected array $shapes;
+
+    public function __construct(array $shapes) {
+        $this->shapes = $shapes;
+    }
+
+    // Beklenti: Tüm alanların toplamı olan tek bir ondalık sayı (float) döndürmek
+    public function sum(): float {
+        $totalArea = 0.0;
+        
+        // (Gerçek hesaplama mantığı burada olurdu)
+        // Varsayalım ki hesaplama 42.5 sonucunu verdi.
+        $totalArea = 42.5; 
+        
+        return $totalArea; 
+    }
+}
+
+
+// Hacim Hesaplayıcı Sınıfı
+class VolumeCalculator extends AreaCalculator {
+    
+    // sum() metodu, temel sınıfın sum() metodundan farklı bir tür (dizi) döndürüyor.
+    // Bu, Liskov Yerine Koyma Prensibi'ni İHLAL EDER!
+    public function sum(): array { // DİKKAT: Artık float yerine array döndürüyor
+        $totalVolume = 150.0;
+        
+        // Mantık: Kullanıcıya sadece hacmi değil, belki kullanılan birimleri de bildirmek istiyoruz.
+        return [
+            'value' => $totalVolume,
+            'unit' => 'm3'
+        ];
+    }
+}
+
+
+class SumCalculatorOutputter {
+    protected AreaCalculator $calculator;
+
+    public function __construct(AreaCalculator $calculator) {
+        // AreaCalculator veya onun alt sınıflarını (VolumeCalculator gibi) kabul eder.
+        $this->calculator = $calculator; 
+    }
+
+    public function HTML(): string {
+        // Bu metod, sum() metodunun **tek bir sayısal değer** döndüreceğini varsayar.
+        
+        // Eğer $this->calculator bir AreaCalculator ise sorun yok:
+        // 'Sum of areas: ' . 42.5
+
+        // Eğer $this->calculator bir VolumeCalculator (LSP ihlali yapan) ise:
+        // sum() bir **dizi** döndürür. PHP, diziyi string'e çevirmeye çalışır.
+        return '<div>' . 
+                   'Total: ' . 
+                   $this->calculator->sum() . // HATA: PHP, diziyi string'e çevirmeye çalışır.
+               '</div>';
+    }
+}
+
+
+// Alan hesaplayıcı ile kullanım
+$areas = new AreaCalculator([]);
+$outputArea = new SumCalculatorOutputter($areas);
+
+echo "Alan Çıktısı:\n";
+echo $outputArea->HTML(); 
+// Çıktı: <div>Total: 42.5</div> (BEKLENEN VE DOĞRU ÇALIŞMA)
+
+echo "\n-----------------------------------\n";
+
+// Hacim hesaplayıcı ile kullanım
+$volumes = new VolumeCalculator([]);
+
+// Problem Yok: Liskov ilkesi sayesinde, VolumeCalculator, AreaCalculator yerine geçti.
+$outputVolume = new SumCalculatorOutputter($volumes); 
+
+echo "Hacim Çıktısı:\n";
+echo $outputVolume->HTML(); 
+// Çıktı: <div>Total: Array</div> (BEKLENMEYEN DAVRANIŞ / HATA)
+// PHP, diziyi string'e çevirirken 'Array' yazar. 
+// Bu, programın BEKLENEN KOREKTLİĞİNİ BOZAR.
